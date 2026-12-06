@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Album Camera">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Album Camera</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box} body{margin:0;background:#050505;color:white;overflow:hidden}
+button,select{font:inherit;color:inherit}button{border:0;background:transparent;cursor:pointer}
+#app{height:100dvh;display:flex;flex-direction:column;position:relative;background:#050505}
+#cameraArea{position:absolute;inset:0 0 190px;overflow:hidden;background:#161616}
+#video{width:100%;height:100%;object-fit:cover}
+#placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#aaa;gap:10px;padding:30px}
+#grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,transparent 33.15%,#ffffff70 33.33%,transparent 33.5%,transparent 66.48%,#ffffff70 66.66%,transparent 66.84%),linear-gradient(to bottom,transparent 33.15%,#ffffff70 33.33%,transparent 33.5%,transparent 66.48%,#ffffff70 66.66%,transparent 66.84%)}
+#focusBox{position:absolute;width:72px;height:72px;border:1.5px solid #ffd84d;display:none;transform:translate(-50%,-50%);pointer-events:none}
+.top{position:absolute;top:env(safe-area-inset-top,10px);left:0;right:0;display:flex;justify-content:space-between;padding:12px 18px;z-index:3}
+.round{width:44px;height:44px;border-radius:50%;background:#0008;backdrop-filter:blur(12px);font-size:20px}
+#bottom{position:absolute;bottom:0;left:0;right:0;padding:12px 20px calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(transparent,#090909 22%);z-index:4}
+.albumRow{display:flex;justify-content:center;margin-bottom:14px}
+#albumSelect{max-width:85%;border-radius:30px;background:#252525dd;padding:10px 16px;border:1px solid #ffffff25}
+.controls{display:flex;align-items:center;justify-content:space-between}
+.thumb{width:56px;height:56px;border:2px solid white;border-radius:10px;object-fit:cover;background:#333}
+.shutter{width:78px;height:78px;border:4px solid white;border-radius:50%;display:grid;place-items:center}
+.shutter:after{content:"";width:62px;height:62px;background:white;border-radius:50%}
+.side{width:60px;text-align:center;font-size:12px}
+.side button{font-size:25px;display:block;margin:auto auto 4px}
+.tools{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;color:#eee}
+#status{position:absolute;top:20%;left:50%;transform:translateX(-50%);background:#222e;padding:10px 16px;border-radius:20px;z-index:8;display:none;white-space:nowrap}
+#timerCount{position:absolute;inset:0;display:none;place-items:center;font-size:84px;font-weight:200;text-shadow:0 2px 20px #000;z-index:2}
+#panel{position:absolute;inset:0;background:#101010;z-index:10;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+.panelHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+#photos{overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.photoTile{aspect-ratio:1;background:#292929;position:relative}
+.photoTile img{width:100%;height:100%;object-fit:cover}
+.photoTile button{position:absolute;inset:0;width:100%;height:100%}
+#albumList{overflow:auto}
+.albumItem{display:flex;justify-content:space-between;padding:15px 10px;border-bottom:1px solid #ffffff18}
+.primary{background:#fff;color:#111;border-radius:22px;padding:10px 16px;font-weight:600}
+.secondary{background:#333;border-radius:20px;padding:10px 14px}
+#viewer{position:absolute;inset:0;background:#000e;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+#viewer img{max-width:100%;max-height:72%;object-fit:contain}
+.viewerActions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+select{background:#292929;border:1px solid #555;border-radius:10px;padding:8px}
+small{color:#aaa}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="cameraArea">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="placeholder"><div style="font-size:48px">📷</div><b>Album Camera</b><span>カメラを起動してください</span><button class="primary" id="startBtn">カメラを起動</button><small>HTTPS接続とカメラ許可が必要です</small></div>
+    <div id="grid"></div><div id="focusBox"></div><div id="timerCount"></div>
+  </div>
+  <div class="top">
+    <button class="round" id="flashBtn" title="フラッシュ">⚡</button>
+    <button class="round" id="gridBtn" title="グリッド">▦</button>
+    <button class="round" id="switchBtn" title="カメラ切替">↻</button>
+  </div>
+  <div id="bottom">
+    <div class="albumRow"><button id="albumSelect">📁 保存先：カメラロール ▾</button></div>
+    <div class="controls">
+      <button class="side" id="galleryBtn"><img class="thumb" id="latest" alt=""><span>写真</span></button>
+      <button class="shutter" id="shutter" aria-label="撮影"></button>
+      <button class="side" id="burstBtn"><span style="display:block;font-size:25px;margin-bottom:4px">▤</span><span>5枚連写</span></button>
+    </div>
+    <div class="tools">
+      <button id="timerBtn">⏱ タイマー OFF</button>
+      <label>ズーム <select id="zoom"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+      <button id="albumsBtn">アルバム管理</button>
+    </div>
+  </div>
+  <div id="status"></div>
+  <div id="panel">
+    <div class="panelHead"><button id="panelBack">‹ 戻る</button><b id="panelTitle">アルバム</b><button id="newAlbum" class="primary">＋ 新規</button></div>
+    <div id="albumList"></div>
+    <div id="photos"></div>
+  </div>
+  <div id="viewer">
+    <button id="viewerClose" style="align-self:flex-end;font-size:26px">✕</button>
+    <img id="viewerImg" alt="撮影した写真">
+    <div class="viewerActions">
+      <button class="primary" id="exportBtn">写真に書き出す</button>
+      <button class="secondary" id="deleteBtn">削除</button>
+    </div>
+    <small style="margin-top:12px">「写真に書き出す」で共有メニューから「画像を保存」を選択</small>
+  </div>
+</div>
+<script>
+const DB_NAME='album-camera-db', DB_VERSION=1;
+let db, stream=null, facing='environment', flash='off', timerSeconds=0, currentAlbum='default', currentPhoto=null, zoomValue=1, track=null;
+const $=id=>document.getElementById(id);
+function notify(msg){const s=$('status');s.textContent=msg;s.style.display='block';clearTimeout(notify.t);notify.t=setTimeout(()=>s.style.display='none',2400)}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME,DB_VERSION);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('albums'))d.createObjectStore('albums',{keyPath:'id'});if(!d.objectStoreNames.contains('photos')){const p=d.createObjectStore('photos',{keyPath:'id',autoIncrement:true});p.createIndex('albumId','albumId')}};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function req(store,mode,fn){return new Promise((resolve,reject)=>{const tx=db.transaction(store,mode),r=fn(tx.objectStore(store));r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+async function seed(){let a=await req('albums','readonly',s=>s.getAll());if(!a.length)await req('albums','readwrite',s=>s.add({id:'default',name:'カメラロール'}));const saved=localStorage.getItem('selectedAlbum');if(saved&&(await req('albums','readonly',s=>s.get(saved))))currentAlbum=saved;renderAlbumButton()}
+async function albums(){return req('albums','readonly',s=>s.getAll())}
+async function photos(album=currentAlbum){return new Promise((resolve,reject)=>{const tx=db.transaction('photos','readonly'),idx=tx.objectStore('photos').index('albumId'),r=idx.getAll(IDBKeyRange.only(album));r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>reject(r.error)})}
+async function renderAlbumButton(){const a=await albums(),x=a.find(v=>v.id===currentAlbum);$('albumSelect').textContent='📁 保存先：'+(x?.name||'カメラロール')+' ▾';const p=await photos();$('latest').src=p[0]?.url||''}
+async function startCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw Error('このブラウザではカメラを利用できません。HTTPSのSafariで開いてください。');if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}}});$('video').srcObject=stream;await $('video').play();track=stream.getVideoTracks()[0];$('placeholder').style.display='none';applyZoom();notify('カメラを起動しました')}catch(e){notify('カメラを起動できません：'+e.message)}}
+async function applyZoom(){if(!track)return;const caps=track.getCapabilities?.();if(caps?.zoom){const z=Math.min(caps.zoom.max,Math.max(caps.zoom.min,zoomValue));try{await track.applyConstraints({advanced:[{zoom:z}]})}catch(e){}}}
+function canvasBlob(){return new Promise((resolve,reject)=>{const v=$('video');if(!v.videoWidth){reject(Error('カメラ映像がありません'));return}const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>b?resolve(b):reject(Error('画像を作成できません')),'image/jpeg',.94)})}
+async function saveCapture(){const blob=await canvasBlob();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite'),r=tx.objectStore('photos').add({albumId:currentAlbum,blob,created:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});await renderAlbumButton();notify('選択中のアルバムに保存しました')}
+async function capture(){if(!$('video').srcObject){notify('先にカメラを起動してください');return}try{if(flash==='on')await setTorch(true);await saveCapture();if(flash==='on')await setTorch(false)}catch(e){notify(e.message||'撮影に失敗しました')}}
+async function setTorch(on){if(!track)return;const c=track.getCapabilities?.();if(c?.torch){try{await track.applyConstraints({advanced:[{torch:on}]})}catch(e){}}}
+async function timedCapture(){if(timerSeconds){$('timerCount').style.display='grid';for(let n=timerSeconds;n>0;n--){$('timerCount').textContent=n;await new Promise(r=>setTimeout(r,1000))}$('timerCount').style.display='none'}await capture()}
+async function burst(){if(!$('video').srcObject){notify('先にカメラを起動してください');return}for(let i=0;i<5;i++){await capture();if(i<4)await new Promise(r=>setTimeout(r,450))}}
+async function showAlbums(){ $('panel').style.display='flex';$('albumList').style.display='block';$('photos').style.display='none';$('panelTitle').textContent='保存先アルバム';const a=await albums();$('albumList').innerHTML='';a.forEach(v=>{const row=document.createElement('div');row.className='albumItem';row.innerHTML='<span></span><b></b>';row.children[0].textContent=v.name;row.children[1].textContent=v.id===currentAlbum?'✓':'';row.onclick=async()=>{currentAlbum=v.id;localStorage.setItem('selectedAlbum',v.id);await renderAlbumButton();$('panel').style.display='none'};$('albumList').append(row)})}
+async function showGallery(){ $('panel').style.display='flex';$('albumList').style.display='none';$('photos').style.display='grid';$('panelTitle').textContent='撮影した写真';$('newAlbum').style.display='none';const p=await photos();$('photos').innerHTML='';p.forEach(v=>{const d=document.createElement('div');d.className='photoTile';const im=document.createElement('img');im.src=v.url;const b=document.createElement('button');b.onclick=()=>openViewer(v);d.append(im,b);$('photos').append(d)})}
+function openViewer(p){currentPhoto=p;$('viewerImg').src=p.url;$('viewer').style.display='flex'}
+async function exportPhoto(){if(!currentPhoto)return;const file=new File([currentPhoto.blob],`AlbumCamera-${currentPhoto.created}.jpg`,{type:'image/jpeg'});if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'撮影した写真'});return}catch(e){if(e.name==='AbortError')return}}const a=document.createElement('a');a.href=currentPhoto.url;a.download=file.name;a.click();notify('画像を開きました。写真に保存してください')}
+async function deletePhoto(){if(!currentPhoto)return;if(!confirm('この写真をアプリ内から削除しますか？'))return;await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(currentPhoto.id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});$('viewer').style.display='none';showGallery();renderAlbumButton()}
+$('startBtn').onclick=startCamera;
+$('switchBtn').onclick=async()=>{facing=facing==='environment'?'user':'environment';await startCamera()};
+$('gridBtn').onclick=()=>{$('grid').hidden=!$('grid').hidden};
+$('flashBtn').onclick=()=>{flash=flash==='off'?'on':'off';$('flashBtn').textContent=flash==='on'?'⚡':'⚡̸';notify(flash==='on'?'フラッシュ ON（端末対応時）':'フラッシュ OFF')};
+$('zoom').onchange=e=>{zoomValue=Number(e.target.value);applyZoom()};
+$('shutter').onclick=timedCapture;
+$('burstBtn').onclick=burst;
+$('timerBtn').onclick=()=>{timerSeconds=timerSeconds===0?3:timerSeconds===3?10:0;$('timerBtn').textContent='⏱ タイマー '+(timerSeconds?timerSeconds+'秒':'OFF')};
+$('albumSelect').onclick=showAlbums;$('albumsBtn').onclick=showAlbums;$('galleryBtn').onclick=showGallery;
+$('newAlbum').onclick=async()=>{const name=prompt('新しいアルバム名');if(!name?.trim())return;const id='a-'+crypto.randomUUID();await req('albums','readwrite',s=>s.add({id,name:name.trim()}));currentAlbum=id;localStorage.setItem('selectedAlbum',id);await renderAlbumButton();showAlbums()};
+$('panelBack').onclick=()=>$('panel').style.display='none';
+$('viewerClose').onclick=()=>$('viewer').style.display='none';
+$('exportBtn').onclick=exportPhoto;$('deleteBtn').onclick=deletePhoto;
+(async()=>{try{db=await openDB();await seed();$('grid').hidden=false;if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){notify('初期化エラー：'+e.message)}})();
+</script>
+</body></html>
